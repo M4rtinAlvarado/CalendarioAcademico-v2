@@ -1,15 +1,12 @@
 import {
   Input,
   Button,
-  Modal,
-  ModalOverlay,
-  ModalContent,
-  ModalHeader,
-  ModalBody,
-  ModalCloseButton,
-  useToast,
+  CloseButton,
+  Dialog,
+  Portal,
 } from '@chakra-ui/react'
 import {useState, useEffect} from "react"
+import { toaster } from "@/app/components/ui/toaster";
 import { FaUserCircle } from "react-icons/fa";
 
 function calcFecha(timestamp) {
@@ -46,7 +43,6 @@ export default function EventModal(props) {
   const [enRespuestaA, setEnRespuestaA] = useState("");
   const[respondiendo,setRespondiendo] = useState("")
   const[respondiendoUsuario, setRespondiendoUsuario] = useState("")
-  const toast = useToast()
 
   function handleResponder(x, y){
     setRespondiendo(true)
@@ -98,19 +94,19 @@ export default function EventModal(props) {
         }),
       });
       const data = await response.json();
-      toast({
+      toaster.create({
         title: "Comentario Creado",
-        status: 'success',
+        type: 'success',
         duration: 3000,
-        isClosable: true,
+        closable: true,
       })
     } else {
-      toast({
+      toaster.create({
         title: "Error",
         description: "Debes rellenar Usuario y Comentario",
-        status: 'error',
+        type: 'error',
         duration: 5000,
-        isClosable: true,
+        closable: true,
       })
     }
   }
@@ -129,12 +125,22 @@ export default function EventModal(props) {
 
   return(
       <>
-      <Modal isOpen={isOpen} onClose={onClose} size={"4xl"} motionPreset="scale">
-      <ModalOverlay/>
-      <ModalContent>
-        <ModalHeader>{eventTitle}</ModalHeader>
-        <ModalCloseButton color={"white"} size={"lg"}/>
-        <ModalBody>
+      {/* Chakra v3: Modal -> Dialog. size "xl" = ancho máximo 4xl, igual que size "4xl" en v2.
+          El header se renderiza como <header> para que siga aplicando el estilo "header" de globals.css. */}
+      <Dialog.Root open={isOpen} onOpenChange={(e) => { if (!e.open) onClose() }} size={"xl"} motionPreset="scale">
+      <Portal>
+      <Dialog.Backdrop bg={"blackAlpha.600"}/>
+      <Dialog.Positioner>
+      <Dialog.Content fontSize={"md"} lineHeight={"1.5"}>
+        <Dialog.Header asChild px={6} py={4}>
+          <header>
+            <Dialog.Title textStyle={"xl"}>{eventTitle}</Dialog.Title>
+          </header>
+        </Dialog.Header>
+        <Dialog.CloseTrigger asChild top={2} insetEnd={3}>
+          <CloseButton color={"white"} size={"md"} _hover={{bg: "blackAlpha.100"}} _icon={{boxSize: 4}}/>
+        </Dialog.CloseTrigger>
+        <Dialog.Body pb={2}>
         <div className="div-default">
             <div className="fecha">
                 <b><h3>Fecha: {eventStartDate} - {eventEndDate}</h3></b>
@@ -161,7 +167,7 @@ export default function EventModal(props) {
                   <FaUserCircle className='user-icon' /> 
                   {x.usuario} <p> {calcFecha(x.timestamp)} </p>
                   </div>
-                  {x.enRespuestaA=== null ? <Button variant='outline' borderColor={'black'} backgroundColor={'#003554'} color={"white"}
+                  {x.enRespuestaA=== null ? <Button variant='outline' borderColor={'black'} backgroundColor={'#003554'} color={"white"} fontSize={'md'} fontWeight={'semibold'} lineHeight={'1.2'} borderRadius={'md'}
                     _hover={{backgroundColor: "#166897"}}
                     onClick={() => handleResponder(x.usuario, x._id)}>Responder</Button> : console.log("")}
                 </div>
@@ -175,21 +181,23 @@ export default function EventModal(props) {
                 <div className='div-responder'> 
                 Respondiendo a <b>{respondiendoUsuario}</b> 
                 </div>
-                <Button variant='outline' borderColor={'black'} backgroundColor={'red.400'} 
+                <Button variant='outline' borderColor={'black'} backgroundColor={'red.400'} fontSize={'md'} fontWeight={'semibold'} lineHeight={'1.2'} borderRadius={'md'} 
                 onClick={() => handleDejarDeResponder()}>Dejar de responder</Button>
                 </div>) : (console.log(""))
             } 
             <form onSubmit={handleSubmit} className="form">
                 <Input placeholder='Ingrese Usuario' value={usuario} onChange={(e) => setUsuario(e.target.value)} 
-                  width= '20%' borderColor={'black'} marginRight={'2%'}  />
+                  width= '20%' borderColor={'black'} marginRight={'2%'} paddingX={4} fontSize={'md'} borderRadius={'md'} />
                 <Input placeholder='Nuevo Comentario' value={comentario} width= '70%'onChange={(e)=> setComentario(e.target.value)} 
-                  borderColor={'black'} marginRight={'2%'} />
-                <Button type = 'submit' variant='outline' borderColor={'black'} backgroundColor={'gray.300'}>Enviar</Button>
+                  borderColor={'black'} marginRight={'2%'} paddingX={4} fontSize={'md'} borderRadius={'md'} />
+                <Button type = 'submit' variant='outline' borderColor={'black'} backgroundColor={'gray.300'} fontSize={'md'} fontWeight={'semibold'} lineHeight={'1.2'} borderRadius={'md'}>Enviar</Button>
             </form>
         </div>
-        </ModalBody>
-      </ModalContent>
-    </Modal>
+        </Dialog.Body>
+      </Dialog.Content>
+      </Dialog.Positioner>
+      </Portal>
+    </Dialog.Root>
   </>
   )
 }

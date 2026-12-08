@@ -4,13 +4,14 @@
 // Hace de "envoltorio" de todo el contenido de nuestra aplicación
 // Por las características de uso, debe ser manejado como "use client"
 
-import { CacheProvider } from "@chakra-ui/next-js";
-import { ChakraProvider } from "@chakra-ui/react";
+import { ChakraProvider, defaultSystem } from "@chakra-ui/react";
+import { Toaster } from "@/app/components/ui/toaster";
 
 export function Providers({ children }) {
   return (
-    <CacheProvider>
-      <ChakraProvider>{children}</ChakraProvider>
-    </CacheProvider>
+    <ChakraProvider value={defaultSystem}>
+      {children}
+      <Toaster />
+    </ChakraProvider>
   );
 }

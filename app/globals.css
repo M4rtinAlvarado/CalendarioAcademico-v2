@@ -369,6 +369,7 @@ input:focus {
 .dataResult {
     color: rgb(0, 0, 0);/*layout*/
     position: absolute;
+    z-index: 1; /* FullCalendar v7 aísla su contenedor (isolation: isolate) y lo dibujaría encima de los resultados */
     margin-top: 0.5%;
     margin-right: 2%;
     width: 46.5%;

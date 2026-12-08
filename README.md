@@ -18,7 +18,7 @@ import alias? No
 Instalamos las librerías necesarias y creamos `provider.js` como nos indica la documentación de Chakra.
 
 ```bash
-npm i @chakra-ui/react @chakra-ui/next-js @emotion/react @emotion/styled framer-motion
+npm i @chakra-ui/react @emotion/react
 ```
 
 ## Cloné el repositorio, ¿cómo lo ejecuto?

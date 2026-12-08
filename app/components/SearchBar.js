@@ -27,7 +27,7 @@ function SearchBar({placeholder, data}) {
     const [filteredData,setFilteredData] = useState([])
     const [openModals, setOpenModals] = useState([]);
     const [wordInput, setWordInput] = useState("");
-    const { isOpen, onOpen, onClose } = useDisclosure()
+    const { open: isOpen, onOpen, onClose } = useDisclosure()
     const [eventTitle, setEventTitle,] = useState("")
     const [eventStartDate, setEventStartDate] = useState("")
     const [eventDescription, setEventDescription] = useState("")
@@ -99,9 +99,9 @@ function SearchBar({placeholder, data}) {
             <input type = "text" placeholder={placeholder} value={wordInput} onChange={handleFilter}/>
        
                 {wordInput === "" ? (
-                    <Icon className="searchIcon" as={FaSearch} color={"black"}/>
+                    <Icon className="searchIcon" color={"black"}><FaSearch /></Icon>
                 ) : (
-                    <Icon className = "deleteIcon" as={IoMdClose} color={"red"} onClick={clearInput}/>
+                    <Icon className = "deleteIcon" color={"red"} onClick={clearInput}><IoMdClose /></Icon>
                 )}
 
         </div>

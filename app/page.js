@@ -1,7 +1,9 @@
 "use client"
 import FullCalendar from "@fullcalendar/react"
-import multiMonthPlugin from "@fullcalendar/multimonth"
-import dayGridPlugin from '@fullcalendar/daygrid'
+import multiMonthPlugin from "@fullcalendar/react/multimonth"
+import dayGridPlugin from '@fullcalendar/react/daygrid'
+// El tema "classic" de FullCalendar v7 reproduce el aspecto de v6 (su CSS se importa en layout.js)
+import classicThemePlugin from '@fullcalendar/react/themes/classic'
 import { allCampus, typeEvents, events } from '@/app/api/eventos'
 import {useDisclosure} from '@chakra-ui/react'
 import { useEffect, useState } from "react"
@@ -52,7 +54,7 @@ function changeState(category, estados){
 
 
 export default function Home() {
-  const { isOpen, onOpen, onClose } = useDisclosure()
+  const { open: isOpen, onOpen, onClose } = useDisclosure()
   const [eventTitle, setEventTitle,] = useState("")
   const [eventStartDate, setEventStartDate] = useState("")
   const [eventDescription, setEventDescription] = useState("")
@@ -179,7 +181,7 @@ export default function Home() {
             else{ 
               setEventEndDate(info.event.end.toLocaleDateString());
             }
-            setEventClassName(info.event.classNames[0])
+            setEventClassName(info.event.className.split(' ')[0])
             setEventDescription(info.event.extendedProps.description)
             setEventSedes(info.event.extendedProps.sede)
             setEventID(info.event.id)
@@ -190,10 +192,11 @@ export default function Home() {
           aspectRatio={1}
           height={660}
           expandRows={'true'}
-          plugins={[multiMonthPlugin, dayGridPlugin]}
+          plugins={[classicThemePlugin, multiMonthPlugin, dayGridPlugin]}
           initialView="multiMonthYear"
+          // v6 sumaba el padding de cada mes (2 × 1.2em) a los 350px por defecto al calcular las columnas
+          singleMonthMinWidth={388}
           firstDay={1}
-          handleWindowResize='true'
           locale="esLocale"
 
           events={eventsArray}
