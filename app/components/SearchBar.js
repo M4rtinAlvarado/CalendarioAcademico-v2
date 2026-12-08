@@ -6,20 +6,12 @@ import {useDisclosure} from '@chakra-ui/react'
 import { FaSearch } from "react-icons/fa"
 import { IoMdClose } from "react-icons/io";
 import { Icon } from '@chakra-ui/react'
+import { formatearFecha } from "@/app/utils/fechas";
 
 
+// Quita tildes, diéresis y la virgulilla de la ñ para comparar sin acentos.
 function quitarTildes(texto) {
-    const tildes = { á: 'a', é: 'e', í: 'i', ó: 'o', ú: 'u', Á: 'A', É: 'E', Í: 'I', Ó: 'O', Ú: 'U' };
-    return texto.replace(/[áéíóúÁÉÍÓÚ]/g, (match) => tildes[match]);
-}
-
-function cambiarFormatoFecha(fecha) {
-    if (fecha) {
-        const [yy, mm, dd] = fecha.split('-');
-        const date = new Date(yy, mm - 1, dd);
-        return `${dd}/${mm}/${yy}`;
-    }
-    return '';
+    return texto.normalize('NFD').replace(/[̀-ͯ]/g, '');
 }
 
 
@@ -61,7 +53,7 @@ function SearchBar({placeholder, data}) {
             }
         }
         return { ...value, titleWordsCount, descriptionWordsCount };//crea los campos titleWordsCount, descriptionWordsCount para value
-    }).filter((value) => value.titleWordsCount > 0 && value.descriptionWordsCount > 0);
+    }).filter((value) => value.titleWordsCount > 0 || value.descriptionWordsCount > 0);//basta con que coincida el título o la descripción
 
     // Ordenar primero por la cantidad de palabras coincidentes en el título y luego en la descripción
     newFilter.sort((a, b) => {
@@ -77,8 +69,8 @@ function SearchBar({placeholder, data}) {
 
     const handleOpen = (value) => {//Cambia el estado
         setEventTitle(value.title) 
-        setEventStartDate(cambiarFormatoFecha(value.start))
-        setEventEndDate(cambiarFormatoFecha(value.end || value.start))
+        setEventStartDate(formatearFecha(value.start))
+        setEventEndDate(formatearFecha(value.end || value.start))
         setEventClassName(value.className)
         setEventDescription(value.description)
         setEventSedes(value.sede)

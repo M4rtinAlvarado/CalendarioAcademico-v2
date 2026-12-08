@@ -56,10 +56,15 @@ export default function EventModal(props) {
     setEnRespuestaA("")
   }
 
-  function ApiComentarios (){
-    const fetchData = async () => {
+  // Carga los comentarios del evento y deja cada respuesta justo debajo de su comentario.
+  async function cargarComentarios() {
+    try {
       const response = await fetch(`/api/Comentarios?idApp=Calendario&idItem=${eventID}`);
       const data = await response.json();
+      if (!Array.isArray(data)) {
+        setEventComentarios([]);
+        return;
+      }
       let aux = []
       for(const i of data){
         if(i.enRespuestaA == null){
@@ -72,56 +77,78 @@ export default function EventModal(props) {
         }
       }
       setEventComentarios(aux);
-    };
-    fetchData();
-  }
-  useEffect(() => {
-      ApiComentarios()
-    }, []);
-
-
-    const sendRequest = async () => {
-      if (usuario.length > 0 && comentario.length > 0){
-      const response = await fetch("/api/CrearComentario", {
-        method: "POST",
-        body: JSON.stringify({
-          usuario: usuario,
-          idApp: "Calendario",
-          idItem: eventID,
-          comentario: comentario,
-          timestamp: Date.now(),
-          enRespuestaA: enRespuestaA === "" ? null : enRespuestaA,
-        }),
-      });
-      const data = await response.json();
-      toaster.create({
-        title: "Comentario Creado",
-        type: 'success',
-        duration: 3000,
-        closable: true,
-      })
-    } else {
-      toaster.create({
-        title: "Error",
-        description: "Debes rellenar Usuario y Comentario",
-        type: 'error',
-        duration: 5000,
-        closable: true,
-      })
+    } catch {
+      setEventComentarios([]);
     }
   }
+  useEffect(() => {
+      cargarComentarios()
+    }, [eventID]);
+
+
+    // Devuelve true si el comentario se guardó.
+    const sendRequest = async () => {
+      if (usuario.trim().length === 0 || comentario.trim().length === 0) {
+        toaster.create({
+          title: "Error",
+          description: "Debes rellenar Usuario y Comentario",
+          type: 'error',
+          duration: 5000,
+          closable: true,
+        })
+        return false;
+      }
+      try {
+        const response = await fetch("/api/CrearComentario", {
+          method: "POST",
+          body: JSON.stringify({
+            usuario: usuario.trim(),
+            idApp: "Calendario",
+            idItem: eventID,
+            comentario: comentario.trim(),
+            timestamp: Date.now(),
+            enRespuestaA: enRespuestaA === "" ? null : enRespuestaA,
+          }),
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        toaster.create({
+          title: "Comentario Creado",
+          type: 'success',
+          duration: 3000,
+          closable: true,
+        })
+        return true;
+      } catch {
+        toaster.create({
+          title: "Error",
+          description: "No se pudo enviar el comentario, intenta de nuevo",
+          type: 'error',
+          duration: 5000,
+          closable: true,
+        })
+        return false;
+      }
+    }
 
     const handleSubmit = async (e) => {
       e.preventDefault();
-      sendRequest();
-      ApiComentarios();
-      ApiComentarios();
-      
+      // Espera a que el comentario se guarde antes de recargar la lista,
+      // para que aparezca sin tener que cerrar y volver a abrir el evento.
+      const enviado = await sendRequest();
+      if (!enviado) return;
+      await cargarComentarios();
+
       // Reset form
       setUsuario("");
       setComentario("");
-      setEnRespuestaA("");
+      handleDejarDeResponder();
     };
+
+  // "04/01/2023 - 12/03/2023", una sola fecha si empieza y termina el mismo día,
+  // o "por confirmar" si el evento no tiene fecha definida.
+  const textoFecha = !eventStartDate
+    ? "por confirmar"
+    : (eventEndDate && eventEndDate !== eventStartDate ? `${eventStartDate} - ${eventEndDate}` : eventStartDate);
 
   return(
       <>
@@ -143,7 +170,7 @@ export default function EventModal(props) {
         <Dialog.Body pb={2}>
         <div className="div-default">
             <div className="fecha">
-                <b><h3>Fecha: {eventStartDate} - {eventEndDate}</h3></b>
+                <b><h3>Fecha: {textoFecha}</h3></b>
             </div>
         </div>
         <b><h3>Categoría:</h3></b>
@@ -169,7 +196,7 @@ export default function EventModal(props) {
                   </div>
                   {x.enRespuestaA=== null ? <Button variant='outline' borderColor={'black'} backgroundColor={'#003554'} color={"white"} fontSize={'md'} fontWeight={'semibold'} lineHeight={'1.2'} borderRadius={'md'}
                     _hover={{backgroundColor: "#166897"}}
-                    onClick={() => handleResponder(x.usuario, x._id)}>Responder</Button> : console.log("")}
+                    onClick={() => handleResponder(x.usuario, x._id)}>Responder</Button> : null}
                 </div>
                 <div className='text-comentario'>{x.comentario}</div>
               </div>
@@ -183,7 +210,7 @@ export default function EventModal(props) {
                 </div>
                 <Button variant='outline' borderColor={'black'} backgroundColor={'red.400'} fontSize={'md'} fontWeight={'semibold'} lineHeight={'1.2'} borderRadius={'md'} 
                 onClick={() => handleDejarDeResponder()}>Dejar de responder</Button>
-                </div>) : (console.log(""))
+                </div>) : null
             } 
             <form onSubmit={handleSubmit} className="form">
                 <Input placeholder='Ingrese Usuario' value={usuario} onChange={(e) => setUsuario(e.target.value)} 
