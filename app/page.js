@@ -3,137 +3,177 @@ import FullCalendar from "@fullcalendar/react"
 import multiMonthPlugin from "@fullcalendar/react/multimonth"
 import dayGridPlugin from '@fullcalendar/react/daygrid'
 import esLocale from '@fullcalendar/react/locales/es'
-// El tema "classic" de FullCalendar v7 reproduce el aspecto de v6 (su CSS se importa en layout.js)
+// El tema "classic" de FullCalendar v7 se viste con las reglas de globals.css (clase vista-calendario)
 import classicThemePlugin from '@fullcalendar/react/themes/classic'
+import { useEffect, useMemo, useRef, useState } from "react"
 import { allCampus, typeEvents, events } from '@/app/api/eventos'
-import {useDisclosure} from '@chakra-ui/react'
-import { useMemo, useState } from "react"
-import Boton from "@/app/components/Boton";
-import EventModal from "@/app/components/EventModal";
-import SearchBar from "@/app/components/SearchBar";
-import { calcularRango, fechaInicial, formatearFecha } from "@/app/utils/fechas";
-
-
-
-function buildToolbar() {
-  return {
-    left: 'prev,next',
-    center: 'title',
-    right: 'dayGridMonth multiMonthYear'
-  }
-}
+import Buscador from "@/app/components/Buscador"
+import DetalleEvento from "@/app/components/DetalleEvento"
+import Proximos from "@/app/components/Proximos"
+import { claseCategoria } from "@/app/utils/categorias"
+import { FECHA_DEMO, calcularRango, fechaLarga, fechaReferencia, hoyLocal, nombreSede } from "@/app/utils/fechas"
+import { esPeriodo, paraCalendario } from "@/app/utils/plazos"
 
 const rangoValido = calcularRango(events)
+const CLAVE_SEDE = "calendario-sede"
+const VISTAS = [
+  { id: "proximos", nombre: "Próximos" },
+  { id: "mes", nombre: "Mes", fc: "dayGridMonth" },
+  { id: "anio", nombre: "Año", fc: "multiMonthYear" },
+]
 
 // Agrega el valor si no está en la lista, o lo quita si ya está.
 function alternar(lista, valor) {
   return lista.includes(valor) ? lista.filter((v) => v !== valor) : [...lista, valor]
 }
 
-
-
 export default function Home() {
-  const { open: isOpen, onOpen, onClose } = useDisclosure()
-  const [eventTitle, setEventTitle,] = useState("")
-  const [eventStartDate, setEventStartDate] = useState("")
-  const [eventDescription, setEventDescription] = useState("")
-  const [eventClassName, setEventClassName] = useState("")
-  const [eventEndDate, setEventEndDate] = useState("")
-  const [eventID, setEventID] = useState()
-  const [eventSedes, setEventSedes] = useState([])
-  // Un botón de color = valor incluido; un botón blanco = valor excluido.
-  const [tiposSeleccionados, setTiposSeleccionados] = useState(typeEvents)
-  const [sedesSeleccionadas, setSedesSeleccionadas] = useState(allCampus)
+  const [vista, setVista] = useState("proximos")
+  const [referencia, setReferencia] = useState(FECHA_DEMO)
+  // Sin ninguna categoría marcada se muestran todas: así nunca se llega a un calendario vacío por accidente.
+  const [categorias, setCategorias] = useState([])
+  const [sede, setSede] = useState("")
+  const [abierto, setAbierto] = useState(null)
+  const calendario = useRef(null)
+  const hoyFueraDeRango = hoyLocal() < rangoValido.start || hoyLocal() >= rangoValido.end
 
-  function limpiarTodos(){
-    setTiposSeleccionados([])
-    setSedesSeleccionadas([])
+  useEffect(() => {
+    setReferencia(fechaReferencia(rangoValido))
+    try {
+      const guardada = localStorage.getItem(CLAVE_SEDE)
+      if (guardada && allCampus.includes(guardada)) setSede(guardada)
+    } catch {}
+  }, [])
+
+  function elegirSede(valor) {
+    setSede(valor)
+    try {
+      if (valor) localStorage.setItem(CLAVE_SEDE, valor)
+      else localStorage.removeItem(CLAVE_SEDE)
+    } catch {}
   }
 
-  function mostrarTodos(){
-    setTiposSeleccionados(typeEvents)
-    setSedesSeleccionadas(allCampus)
+  // Eventos de la sede elegida (o de todas); sobre ellos se cuentan y aplican las categorías.
+  const porSede = useMemo(() => events.filter((e) => !sede || e.sede.includes(sede)), [sede])
+  const filtrados = useMemo(
+    () => porSede.filter((e) => categorias.length === 0 || categorias.includes(e.className)),
+    [porSede, categorias],
+  )
+  const cuentas = useMemo(() => {
+    const c = {}
+    for (const e of porSede) c[e.className] = (c[e.className] || 0) + 1
+    return c
+  }, [porSede])
+  const eventosCalendario = useMemo(
+    () => filtrados.map((e) => ({ ...paraCalendario(e), className: claseCategoria(e.className) })),
+    [filtrados],
+  )
+
+  function cambiarVista(id) {
+    setVista(id)
+    const fc = VISTAS.find((v) => v.id === id)?.fc
+    if (fc) calendario.current?.getApi().changeView(fc)
   }
 
-  // Un evento se muestra si su categoría está incluida y ocurre en alguna sede incluida.
-  // Si no hay ninguna sede incluida, no se filtra por sede.
-  const eventsArray = useMemo(() => events.filter((evento) =>
-    tiposSeleccionados.includes(evento.className) &&
-    (sedesSeleccionadas.length === 0 || evento.sede.some((sede) => sedesSeleccionadas.includes(sede)))
-  ), [tiposSeleccionados, sedesSeleccionadas])
+  function abrirDesdeCalendario(info) {
+    const evento = events.find((e) => e.id === info.event.id)
+    if (evento) setAbierto(evento)
+  }
+
+  function contenidoEvento(info) {
+    const evento = events.find((e) => e.id === info.event.id)
+    const periodo = evento && esPeriodo(evento)
+    // Los periodos largos se marcan donde abren y donde cierran
+    const prefijo = periodo && info.isStart ? "Abre: " : periodo && info.isEnd && !info.isStart ? "Cierra: " : ""
+    return <div className="ev-contenido"><span>{prefijo}{info.event.title}</span></div>
+  }
+
+  const hayFiltros = categorias.length > 0 || sede !== ""
+  const enCalendario = vista !== "proximos"
 
   return (
     <>
-    <div className="main">
-    <header>
-          <div className="title">
-            <a href="">CALENDARIO UACH</a>
-          </div>
-
-          <SearchBar placeholder={"Buscar"} data = {events}/>
-        </header>
-    <div className="main-home">
-      <div className="contenedor-filtros">
-        <div className="div-filtros">
-          <h1 className="title-filtros">Filtros</h1>
-          <div className="mostrar-button"><u onClick={() => {mostrarTodos()}}>Mostrar Todos</u></div>
+      <header className="cabecera">
+        <div className="marca">
+          <a href="/"><strong>Calendario Académico</strong></a>
+          <span>Universidad Austral de Chile</span>
         </div>
-        {typeEvents.map((category) => (
-          <Boton clase ={category} state = {!tiposSeleccionados.includes(category)} click = {() => setTiposSeleccionados(alternar(tiposSeleccionados, category))} key = {category}/>
+        <Buscador data={events} referencia={referencia} onSelect={setAbierto} />
+        <div className="sede">
+          <label htmlFor="sede">Sede</label>
+          <select id="sede" className="selector" value={sede} onChange={(e) => elegirSede(e.target.value)}>
+            <option value="">Todas las sedes</option>
+            {allCampus.map((s) => <option key={s} value={s}>{nombreSede(s)}</option>)}
+          </select>
+        </div>
+      </header>
+
+      <main className="pagina">
+        {hoyFueraDeRango && (
+          <div className="banner-demo" role="note">
+            <span>Datos de 2023: hoy se simula como el {fechaLarga(referencia)}.</span>
+            <label>
+              <span className="solo-lector">Cambiar la fecha de referencia</span>
+              <input type="date" value={referencia} min={rangoValido.start} max={ultimoDia(rangoValido.end)} onChange={(e) => e.target.value && setReferencia(e.target.value)} />
+            </label>
+          </div>
+        )}
+
+        <div className="controles">
+          <div className="pestanas" role="tablist" aria-label="Vista del calendario">
+            {VISTAS.map((v) => (
+              <button key={v.id} type="button" role="tab" id={`pestana-${v.id}`} aria-selected={vista === v.id} aria-controls="panel-vista" onClick={() => cambiarVista(v.id)}>{v.nombre}</button>
+            ))}
+          </div>
+        </div>
+
+        <div className="chips" role="group" aria-label="Filtrar por categoría">
+          <button type="button" className="chip" aria-pressed={categorias.length === 0} onClick={() => setCategorias([])}>
+            Todas <span className="cuenta num">{porSede.length}</span>
+          </button>
+          {typeEvents.map((c) => (
+            <button key={c} type="button" className={`chip ${claseCategoria(c)}`} aria-pressed={categorias.includes(c)} onClick={() => setCategorias(alternar(categorias, c))}>
+              <span className="punto" />{c} <span className="cuenta num">{cuentas[c] || 0}</span>
+            </button>
           ))}
-        {allCampus.map((category) => (
-          <Boton clase ={category} state = {!sedesSeleccionadas.includes(category)} click = {() => setSedesSeleccionadas(alternar(sedesSeleccionadas, category))} key = {category}/>
-          ))}
-        <div className="limpiar-button"><u onClick={() => {limpiarTodos()}}>Limpiar filtros</u></div>
-      </div>
-      <div className="contenedor-calendario">
+        </div>
 
-        <FullCalendar
-          selectable={true}
-          eventClick={function (info) {
-            setEventTitle(info.event.title)
-            setEventStartDate(formatearFecha(info.event.startStr))
-            setEventEndDate(formatearFecha(info.event.endStr || info.event.startStr))
-            // FullCalendar v7: classNames (arreglo) pasó a className (texto)
-            setEventClassName(info.event.className.split(' ')[0])
-            setEventDescription(info.event.extendedProps.description)
-            setEventSedes(info.event.extendedProps.sede)
-            setEventID(info.event.id)
-            onOpen()
-          }}
-          headerToolbar={buildToolbar()}
-          validRange={rangoValido}
-          initialDate={fechaInicial(rangoValido)}
-          aspectRatio={1}
-          height={660}
-          expandRows={true}
-          plugins={[classicThemePlugin, multiMonthPlugin, dayGridPlugin]}
-          initialView="multiMonthYear"
-          // v6 sumaba el padding de cada mes (2 × 1.2em) a los 350px por defecto al calcular las columnas
-          singleMonthMinWidth={388}
-          firstDay={1}
-          locale={esLocale}
+        <div id="panel-vista" role="tabpanel" aria-labelledby={`pestana-${vista}`}>
+          {!enCalendario && (
+            <Proximos eventos={filtrados} referencia={referencia} hayFiltros={hayFiltros} quitarFiltros={() => { setCategorias([]); elegirSede("") }} alAbrir={setAbierto} />
+          )}
+          {enCalendario && (
+            <div className="vista-calendario">
+              <FullCalendar
+                ref={calendario}
+                eventClick={abrirDesdeCalendario}
+                eventContent={contenidoEvento}
+                headerToolbar={{ left: "prev,next today", center: "title", right: "" }}
+                validRange={rangoValido}
+                initialDate={referencia}
+                height="auto"
+                dayMaxEvents={3}
+                plugins={[classicThemePlugin, multiMonthPlugin, dayGridPlugin]}
+                initialView={VISTAS.find((v) => v.id === vista).fc}
+                // v6 sumaba el padding de cada mes (2 × 1.2em) a los 350px por defecto al calcular las columnas
+                singleMonthMinWidth={388}
+                firstDay={1}
+                locale={esLocale}
+                events={eventosCalendario}
+              />
+            </div>
+          )}
+        </div>
 
-          events={eventsArray}
-        />
-        {
-        isOpen ? (
-        <EventModal
-          isOpen = {isOpen}
-          onClose = {onClose}
-          eventTitle = {eventTitle}
-          eventStartDate = {eventStartDate}
-          eventDescription = {eventDescription}
-          eventClassName = {eventClassName}
-          eventEndDate = {eventEndDate}
-          eventSedes = {eventSedes}
-          eventComentarios = {[]}
-          eventID = {eventID}
-        />) : null
-        }
-      </div>
+        <DetalleEvento evento={abierto} referencia={referencia} abierto={abierto !== null} onClose={() => setAbierto(null)} />
+      </main>
+    </>
+  )
+}
 
-    </div>
-    </div>
-    </>)
+// El rango de datos termina el 1 de enero del año siguiente (exclusivo): la referencia puede llegar hasta el día anterior.
+function ultimoDia(fin) {
+  const d = new Date(`${fin}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() - 1)
+  return d.toISOString().slice(0, 10)
 }
