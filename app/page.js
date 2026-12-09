@@ -6,12 +6,12 @@ import esLocale from '@fullcalendar/react/locales/es'
 // El tema "classic" de FullCalendar v7 se viste con las reglas de globals.css (clase vista-calendario)
 import classicThemePlugin from '@fullcalendar/react/themes/classic'
 import { useEffect, useMemo, useRef, useState } from "react"
-import { allCampus, typeEvents, events } from '@/app/api/eventos'
+import { ANIO_CALENDARIO, FUENTE_CALENDARIO, allCampus, typeEvents, events } from '@/app/api/eventos'
 import Buscador from "@/app/components/Buscador"
 import DetalleEvento from "@/app/components/DetalleEvento"
 import Proximos from "@/app/components/Proximos"
 import { claseCategoria } from "@/app/utils/categorias"
-import { FECHA_DEMO, calcularRango, fechaLarga, fechaReferencia, hoyLocal, nombreSede } from "@/app/utils/fechas"
+import { calcularRango, fechaLarga, fechaReferencia, hoyLocal, nombreSede } from "@/app/utils/fechas"
 import { esPeriodo, paraCalendario } from "@/app/utils/plazos"
 
 const rangoValido = calcularRango(events)
@@ -29,16 +29,20 @@ function alternar(lista, valor) {
 
 export default function Home() {
   const [vista, setVista] = useState("proximos")
-  const [referencia, setReferencia] = useState(FECHA_DEMO)
+  // La fecha de hoy solo se conoce en el navegador: hasta entonces no se calculan plazos,
+  // así el HTML del servidor no queda con una fecha vieja.
+  const [referencia, setReferencia] = useState(null)
+  const [hoyFueraDeRango, setHoyFueraDeRango] = useState(false)
   // Sin ninguna categoría marcada se muestran todas: así nunca se llega a un calendario vacío por accidente.
   const [categorias, setCategorias] = useState([])
   const [sede, setSede] = useState("")
   const [abierto, setAbierto] = useState(null)
   const calendario = useRef(null)
-  const hoyFueraDeRango = hoyLocal() < rangoValido.start || hoyLocal() >= rangoValido.end
 
   useEffect(() => {
+    const hoy = hoyLocal()
     setReferencia(fechaReferencia(rangoValido))
+    setHoyFueraDeRango(hoy < rangoValido.start || hoy >= rangoValido.end)
     try {
       const guardada = localStorage.getItem(CLAVE_SEDE)
       if (guardada && allCampus.includes(guardada)) setSede(guardada)
@@ -98,7 +102,7 @@ export default function Home() {
           <a href="/"><strong>Calendario Académico</strong></a>
           <span>Universidad Austral de Chile</span>
         </div>
-        <Buscador data={events} referencia={referencia} onSelect={setAbierto} />
+        <Buscador data={events} referencia={referencia || rangoValido.start} onSelect={setAbierto} />
         <div className="sede">
           <label htmlFor="sede">Sede</label>
           <select id="sede" className="selector" value={sede} onChange={(e) => elegirSede(e.target.value)}>
@@ -109,9 +113,9 @@ export default function Home() {
       </header>
 
       <main className="pagina">
-        {hoyFueraDeRango && (
+        {hoyFueraDeRango && referencia && (
           <div className="banner-demo" role="note">
-            <span>Datos de 2023: hoy se simula como el {fechaLarga(referencia)}.</span>
+            <span>La página tiene el calendario {ANIO_CALENDARIO} y hoy queda fuera de sus fechas: los plazos se calculan como si fuera el {fechaLarga(referencia)}.</span>
             <label>
               <span className="solo-lector">Cambiar la fecha de referencia</span>
               <input type="date" value={referencia} min={rangoValido.start} max={ultimoDia(rangoValido.end)} onChange={(e) => e.target.value && setReferencia(e.target.value)} />
@@ -139,7 +143,8 @@ export default function Home() {
         </div>
 
         <div id="panel-vista" role="tabpanel" aria-labelledby={`pestana-${vista}`}>
-          {!enCalendario && (
+          {!enCalendario && !referencia && <p className="cargando" role="status">Cargando plazos…</p>}
+          {!enCalendario && referencia && (
             <Proximos eventos={filtrados} referencia={referencia} hayFiltros={hayFiltros} quitarFiltros={() => { setCategorias([]); elegirSede("") }} alAbrir={setAbierto} />
           )}
           {enCalendario && (
@@ -150,7 +155,7 @@ export default function Home() {
                 eventContent={contenidoEvento}
                 headerToolbar={{ left: "prev,next today", center: "title", right: "" }}
                 validRange={rangoValido}
-                initialDate={referencia}
+                initialDate={referencia || rangoValido.start}
                 height="auto"
                 dayMaxEvents={3}
                 plugins={[classicThemePlugin, multiMonthPlugin, dayGridPlugin]}
@@ -165,8 +170,13 @@ export default function Home() {
           )}
         </div>
 
-        <DetalleEvento evento={abierto} referencia={referencia} abierto={abierto !== null} onClose={() => setAbierto(null)} />
+        <DetalleEvento evento={abierto} referencia={referencia || rangoValido.start} abierto={abierto !== null} onClose={() => setAbierto(null)} />
       </main>
+
+      <footer className="pie">
+        <p>Fechas del Calendario Académico de Pregrado {ANIO_CALENDARIO} de la Universidad Austral de Chile ({FUENTE_CALENDARIO}).</p>
+        <p>Este sitio no es oficial de la UACh: ante cualquier diferencia, vale el decreto.</p>
+      </footer>
     </>
   )
 }

@@ -26,14 +26,13 @@ export function hoyLocal() {
   return `${d.getFullYear()}-${mm}-${dd}`
 }
 
-// Los datos oficiales que tiene la app son de 2023. Si hoy cae fuera de ese rango,
-// "Próximos" se calcula como si hoy fuera esta fecha, y la página lo avisa.
-export const FECHA_DEMO = "2023-03-06"
-
-// Fecha desde la que se calculan los plazos: hoy si hay datos para hoy; si no, la fecha de demostración.
+// Fecha desde la que se calculan los plazos: hoy, si cae dentro del rango con datos.
+// Si no, el borde más cercano del rango, y la página avisa que la fecha es simulada.
 export function fechaReferencia(rango) {
   const hoy = hoyLocal()
-  return hoy >= rango.start && hoy < rango.end ? hoy : FECHA_DEMO
+  if (hoy < rango.start) return rango.start
+  if (hoy >= rango.end) return sumarDias(rango.end, -1)
+  return hoy
 }
 
 // Abre el calendario en la fecha de referencia (siempre cae dentro del rango).

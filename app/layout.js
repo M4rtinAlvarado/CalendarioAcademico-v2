@@ -25,8 +25,8 @@ const numeros = Atkinson_Hyperlegible_Mono({
 })
 
 export const metadata = {
-  title: "Calendario Académico",
-  description: "Calendario académico para la UACh",
+  title: "Calendario Académico UACh 2026",
+  description: "Plazos del calendario académico de pregrado 2026 de la Universidad Austral de Chile: matrícula, becas, FUAS, inscripción de asignaturas y evaluaciones.",
 };
 
 export const viewport = {
